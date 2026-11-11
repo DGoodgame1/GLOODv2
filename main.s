@@ -1,5 +1,8 @@
 	#include <xc.inc>
 
+	
+extrn servo_azi_h, servo_azi_l, servo_alt_h, servo_alt_l
+extrn SPI_servo_click_init, Send_servo_instruction
 psect	code, abs
 	
 main:
@@ -8,21 +11,15 @@ main:
 
 	org	0x100		    ; Main code starts here at address 0x100
 start:
-	movlw	0xFF
-	movwf	TRISE, A
-	movlw 	0x0
-	movwf	TRISD, A	    ; Port C all outputs
-	
-	bra 	test
-loop:
-	movff 	0x06, PORTC
-	incf 	0x06, W, A
-test:
-	movwf	0x06, A	    ; Test for end of loop condition
-	;movlw 	0x63
-	movf	PORTE, W, A	
-	cpfsgt 	0x06, A
-	bra 	loop		    ; Not yet finished goto start of loop again
-	goto 	0x0		    ; Re-run program from start
+	call	SPI_servo_click_init
+	movlw	0x0F
+	movwf	servo_azi_h, A
+	movwf	servo_alt_h, A
+	movlw	0x33
+	movwf	servo_azi_l, A
+	movwf	servo_alt_l, A
 
+loop:
+	call	Send_servo_instruction
+	bra	loop
 	end	main
