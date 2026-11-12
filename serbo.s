@@ -23,21 +23,22 @@ psect serbo, class = CODE
  
 SPI_servo_click_init:
     
-    movlw 0x22
-    movwf SSP1CON1, A   ;Set clock to f/64
+    movlw 0x21
+    movwf SSP1CON1, A   ;Set clock to f/16 = 4MHz
     bsf CKE1	    ;Set clock edge to negative
-    ;bsf SSP1CON1, 5, A	;Set MSSP1 to enable
-    ;bcf SSP1CON1, 4, A	;Set clock polarity negative
+  
     
-    bcf	    TRISC, 1, A
+    bcf	    TRISC, 1, A ;allows the PWM to output
+    bcf	    TRISC, 0, A ;sets RST pin to output
+    bsf	    LATC, 0, A ;drive RC0 high
     movlb   0x0F
     movlw   0x00
     movwf   CCPTMRS0, B	;Set ECCP2 to use timer2
     movlw   0x0C
     movwf   CCP2CON, B	;Set ECCP2 to PWM mode
-    movlw   0x03
-    movwf   PR2, B	;Set Timer period for PWM
-    movlw   0x02
+    movlw   0x4D
+    movwf   PR2, B	;Set Timer period for PWM to match 204.8 kHz
+    movlw   0x27
     movwf   CCPR2L, B	;Set duty cycle to 50%
     movlw   0x04
     movwf   T2CON, B	;Activate Timer 2
@@ -47,9 +48,37 @@ SPI_servo_click_init:
     bcf TRISC, PORTC_SDO1_POSN, A   ;Set serial data port to output
     bcf TRISC, PORTC_SCK1_POSN, A   ;Set serial clock port to output
     bcf TRISE, 0, A		    ;Set chip select to output for LAT
+    
+    call Servo_control
     return
     
-
+Servo_control:
+    movlw   0x01 ;selects control latch instead of GS data
+    call    SPI_servo_transmit
+    movlw   0x08
+    movwf   zeros_counter, A
+    movlw   0x00
+    call    Redundant_bits
+    movlw   0x03
+    call    SPI_servo_transmit
+    movlw   0x04
+    movwf   zeros_counter, A
+    movlw   0x00
+    call    Redundant_bits
+    movlw   0x7F
+    call    SPI_servo_transmit
+    movlw   0x0A
+    movwf   zeros_counter, A
+    movlw   0xFF
+    call    Redundant_bits
+    bsf	    LATE, 0, A
+    movlw   0x01
+    call    delay_x4us
+    bcf	    LATE, 0, A
+    return
+    
+    
+    
 SPI_servo_transmit:
     movwf SSP1BUF, A
 
@@ -62,41 +91,41 @@ Servo_wait_transmit:
 
 Servo_instruction:
     swapf   servo_azi_h, W, A	;swap 
-    addwf   high(servo_azi_l), W, A
     movwf   servo_ins_1, A
     swapf   servo_azi_l, W, A
+    andlw   0x0F
+    iorwf   servo_ins_1, F, A
+    swapf   servo_azi_l, W, A
     andlw   0xF0
-    addwf   servo_alt_h, A
     movwf   servo_ins_2, A
+    movf    servo_alt_h, W, A
+    iorwf   servo_ins_2, F, A
     movff   servo_alt_l, servo_ins_3
     return
     
 Send_servo_instruction:
-    movlw   0x15
+    movlw   0x16
     movwf   zeros_counter, A
     call    Servo_instruction
     movlw   0x00
+    call    Redundant_bits
+    movf    servo_ins_1, W, A
     call    SPI_servo_transmit
-    movf    servo_ins_1, A
+    movf    servo_ins_2, W, A
     call    SPI_servo_transmit
-    movf    servo_ins_2, A
+    movf    servo_ins_3, W, A
     call    SPI_servo_transmit
-    movf    servo_ins_3, A
-    call    SPI_servo_transmit
-    movlw   0x00
-    call    Redundant_zeros
-    bsf	    PORTE, 0, A
+    bsf	    LATE, 0, A
     movlw   0x01
     call    delay_x4us
-    bcf	    PORTE, 0, A
+    bcf	    LATE, 0, A
     return
 
-Redundant_zeros:
-    cpfsgt  zeros_counter, A
-    return
+Redundant_bits:
     call    SPI_servo_transmit
-    decf    zeros_counter, F, A
-    bra	    Redundant_zeros
+    decfsz  zeros_counter, F, A
+    bra	    Redundant_bits
+    return
     
     
     
