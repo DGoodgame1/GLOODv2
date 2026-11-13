@@ -52,7 +52,7 @@ SPI_servo_click_init:
     call Servo_control
     return
     
-Servo_control:
+Servo_control: ;This section was made with the help of Google Gemini
     movlw   0x01 ;selects control latch instead of GS data
     call    SPI_servo_transmit
     movlw   0x08
@@ -94,13 +94,13 @@ Servo_instruction:
     movwf   servo_ins_1, A
     swapf   servo_azi_l, W, A 
     andlw   0x0F ;Take high nibble of azi_l and place it in low nibble of W 
-    iorwf   servo_ins_1, F, A ;Combine both 
-    swapf   servo_azi_l, W, A
-    andlw   0xF0
+    iorwf   servo_ins_1, F, A ;Combine both nibbles into ins_1
+    swapf   servo_azi_l, W, A 
+    andlw   0xF0 ;Take the low nibble of azi_l and place it in the high nibble of ins_2
     movwf   servo_ins_2, A
     movf    servo_alt_h, W, A
-    iorwf   servo_ins_2, F, A
-    movff   servo_alt_l, servo_ins_3
+    iorwf   servo_ins_2, F, A ;Place the low nibble of alt_h in ins_2
+    movff   servo_alt_l, servo_ins_3 ;Place alt_l in ins_3
     return
     
 Send_servo_instruction:
@@ -108,9 +108,9 @@ Send_servo_instruction:
     movwf   zeros_counter, A
     call    Servo_instruction
     movlw   0x00
-    call    Redundant_bits
+    call    Redundant_bits ; Send 16 bytes of 0x00 to tell the click board that this is an instruction and to set channels 2-15 to 0
     movf    servo_ins_1, W, A
-    call    SPI_servo_transmit
+    call    SPI_servo_transmit ; Send servo ins_1 - 3
     movf    servo_ins_2, W, A
     call    SPI_servo_transmit
     movf    servo_ins_3, W, A
@@ -118,10 +118,10 @@ Send_servo_instruction:
     bsf	    LATE, 0, A
     movlw   0x01
     call    delay_x4us
-    bcf	    LATE, 0, A
+    bcf	    LATE, 0, A ;Pulse CS to tell it to execute the instruction
     return
 
-Redundant_bits:
+Redundant_bits: ; Sends W Reg a number of times equal to zeros_counter
     call    SPI_servo_transmit
     decfsz  zeros_counter, F, A
     bra	    Redundant_bits
