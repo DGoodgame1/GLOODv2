@@ -60,27 +60,27 @@ Servo_control:
     movlw   0x00
     call    Redundant_bits
     movlw   0x03
-    call    SPI_servo_transmit
+    call    SPI_servo_transmit ;Sets the servo controller to output and repeat
     movlw   0x04
     movwf   zeros_counter, A
     movlw   0x00
     call    Redundant_bits
     movlw   0x7F
-    call    SPI_servo_transmit
+    call    SPI_servo_transmit ;Sets all output channels to 100%
     movlw   0x0A
     movwf   zeros_counter, A
     movlw   0xFF
-    call    Redundant_bits
+    call    Redundant_bits ;Set all the outputs on the click board to max
     bsf	    LATE, 0, A
     movlw   0x01
     call    delay_x4us
-    bcf	    LATE, 0, A
+    bcf	    LATE, 0, A ;Pulse the CS channel to tell it to accept the input
     return
     
     
     
 SPI_servo_transmit:
-    movwf SSP1BUF, A
+    movwf SSP1BUF, A ;Place W in the output buffer
 
 Servo_wait_transmit:
     btfss   PIR1, 3, A
@@ -90,11 +90,11 @@ Servo_wait_transmit:
 
 
 Servo_instruction:
-    swapf   servo_azi_h, W, A	;swap 
+    swapf   servo_azi_h, W, A	;Take low nibble of azi_h and place it in high nibble of ins_1
     movwf   servo_ins_1, A
-    swapf   servo_azi_l, W, A
-    andlw   0x0F
-    iorwf   servo_ins_1, F, A
+    swapf   servo_azi_l, W, A 
+    andlw   0x0F ;Take high nibble of azi_l and place it in low nibble of W 
+    iorwf   servo_ins_1, F, A ;Combine both 
     swapf   servo_azi_l, W, A
     andlw   0xF0
     movwf   servo_ins_2, A
