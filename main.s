@@ -12,10 +12,10 @@ main:
 	org	0x100		    ; Main code starts here at address 0x100
 start:
 	call	SPI_servo_click_init
-	movlw	0x0F
+	movlw	0x0D
 	movwf	servo_azi_h, A
 	movwf	servo_alt_h, A
-	movlw	0xB8
+	movlw	0xE3
 	movwf	servo_azi_l, A
 	movwf	servo_alt_l, A
 	call	Send_servo_instruction
