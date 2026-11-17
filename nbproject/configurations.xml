@@ -22,6 +22,7 @@
       <itemPath>sesnor.s</itemPath>
       <itemPath>serbo.s</itemPath>
       <itemPath>delay.s</itemPath>
+      <itemPath>mux.s</itemPath>
     </logicalFolder>
   </logicalFolder>
   <projectmakefile>Makefile</projectmakefile>
