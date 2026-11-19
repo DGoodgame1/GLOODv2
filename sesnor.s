@@ -1,5 +1,10 @@
 	#include <xc.inc>
 	
+;global	write_data_start, check_ack, send_byte, stop_write
+;global	read_data_start, read_byte, read_last_byte, stop_read
+global	init_sensor, read_sensor
+global	sen_lf_l, sen_lf_h
+	
 psect udata_acs
  
 sen_add: ds 1	;sensor address
@@ -16,9 +21,83 @@ sen_dn_l: ds 1	;data bytes for down sensor
 psect sesnor, class = CODE
  
 write_data_start:
-    bsf	    SSP2CON2, 0, A	    ;Sets start bit (auto-cleared)
-    movlw   0x29
-	
-	
+    bsf	    SSP2CON2, 0, A	    ;set start bit (auto-cleared)
+    movlw   0b01010010
+    movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
+    call    check_ack
+    return
+    
+write_again:
+    bsf	    SSP2CON2, 1, A	    ;set repeated start bit (auto-cleared)
+    movlw   0b01010010
+    movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
+    call    check_ack
+    return    
+    
+check_ack:
+    btfsc   SSP2CON2, 6, A	    ;bit 6 of SSP2CON2 is 0 if slave has received
+    bra	    check_ack
+    return
 
+send_byte:
+    movwf   SSP2BUF, A
+    call    check_ack
+    
+stop_write:
+    bsf	    SSP2CON2, 2, A
+    return
+    
+read_data_start:
+    bsf	    SSP2CON2, 1, A	    ;sets repeated start bit (auto-cleared)
+    movlw   0b01010011
+    movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
+    call    check_ack
+    return
+    
+read_byte:
+    movf    SSP2BUF, W, A	    ;send byte to WReg
+    bcf	    SSP2CON2, 5, A	    ;clear master ack bit (to ack)
+    bsf	    SSP2CON2, 4, A	    ;send ack to slave
+    return
+    
+read_last_byte:
+    movf    SSP2BUF, W, A	    ;send byte to WReg
+    bsf	    SSP2CON2, 5, A	    ;set master ack bit (to nack)
+    bsf	    SSP2CON2, 4, A	    ;send ack to slave
+    return
+    
+stop_read:
+    bsf	    SSP2CON2, 2, A	    ;set stop bit
+    return
 
+    
+init_sensor:	;Initialise sensor
+    call    write_data_start
+    movlw   0b10010000		    ;no clear interrupts, using block not word protocol and config talk to control reg
+    call    send_byte
+    movlw   0b00000011		    ;power up sensor
+    call    send_byte
+    movlw   0b10010001		    ;talk to timing reg
+    call    send_byte
+    movlw   0b00010010		    ;set high gain, ignore manual timing, integ time of 402ms 
+    call    send_byte
+    
+    return
+    
+read_sensor:
+    call    write_data_start
+    movlw   0b10011100		    ;talk to channel 0 low byte reg
+    call    send_byte
+    call    read_data_start	    ;prep to read
+    call    read_byte		    ;get low byte to WReg
+    movwf   sen_lf_l, A		    ;send to A
+
+    call    write_again
+    movlw   0b10011101		    ;talk to channel 0 high byte reg
+    call    send_byte
+    call    read_data_start	    ;prep to read
+    call    read_last_byte	    ;get high byte to WReg
+    movwf   sen_lf_h, A		    ;send to A
+    
+    return
+    
