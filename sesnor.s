@@ -21,6 +21,8 @@ sen_dn_l: ds 1	;data bytes for down sensor
 psect sesnor, class = CODE
  
 write_data_start:
+    bcf	    SSP2CON1, 5, A	    ;Clear SSPEN 
+    bsf	    SSP2CON1, 5, A	    ;Set SSPEN
     bsf	    SSP2CON2, 0, A	    ;set start bit (auto-cleared)
     movlw   0b01010010
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
