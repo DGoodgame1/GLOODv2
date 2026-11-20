@@ -20,19 +20,35 @@ sen_dn_l: ds 1	;data bytes for down sensor
 
 psect sesnor, class = CODE
  
+check_transmit:			    ;designed with help from Google Gemini
+    btfsc   SSP2STAT, 2, A	    ;checks if trasnmit is in progress
+    bra	    check_transmit		    ;skips only when transmit finished
+    call    check_idle
+    return
+
+check_idle:
+    movlw   0x00
+    cpfseq  SSP2CON2, A
+    bra check_idle
+    return
+    
+ 
 write_data_start:
+    call    check_transmit
     bcf	    PIR2, 4, A
     bsf	    SSP2CON2, 0, A	    ;set start bit (auto-cleared)
+    call    check_transmit
     movlw   0b01010010
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
-    call    check_ack
+    call    check_transmit
     return
     
 write_again:
     bsf	    SSP2CON2, 1, A	    ;set repeated start bit (auto-cleared)
+    call    check_transmit
     movlw   0b01010010
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
-    call    check_ack
+    call    check_transmit
     return    
     
 check_ack:
@@ -42,40 +58,47 @@ check_ack:
 
 send_byte:
     movwf   SSP2BUF, A
-    call    check_ack
+    call    check_transmit
     return
     
 stop_write:
     bsf	    SSP2CON2, 2, A
+    call    check_transmit
     return
     
 read_data_start:
     bsf	    SSP2CON2, 1, A	    ;sets repeated start bit (auto-cleared)
+    call    check_transmit
     movlw   0b01010011
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
-    call    check_ack
+    call    check_transmit
     return
     
 read_byte:
+    call    check_transmit
     bsf	    SSP2CON2, 3, A	    ;enable RCEN
     call    buf_full
     movf    SSP2BUF, W, A	    ;send byte to WReg
     bcf	    SSP2CON2, 5, A	    ;clear master ack bit (to ack)
     bsf	    SSP2CON2, 4, A	    ;send ack to slave
     bcf	    SSP2CON2, 3, A	    ;Disable RCEN
+    call    check_transmit
     return
     
 read_last_byte:
+    call    check_transmit
     bsf	    SSP2CON2, 3, A	    ;enable RCEN
     call    buf_full
     movf    SSP2BUF, W, A	    ;send byte to WReg
     bsf	    SSP2CON2, 5, A	    ;set master ack bit (to nack)
     bsf	    SSP2CON2, 4, A	    ;send ack to slave
     bcf	    SSP2CON2, 3, A	    ;Disable RCEN
+    call    check_transmit
     return
     
 stop_read:
     bsf	    SSP2CON2, 2, A	    ;set stop bit
+    call    check_transmit
     return
     
 buf_full:
