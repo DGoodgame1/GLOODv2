@@ -21,8 +21,7 @@ sen_dn_l: ds 1	;data bytes for down sensor
 psect sesnor, class = CODE
  
 write_data_start:
-    bcf	    SSP2CON1, 5, A	    ;Clear SSPEN 
-    bsf	    SSP2CON1, 5, A	    ;Set SSPEN
+    bcf	    PIR2, 4, A
     bsf	    SSP2CON2, 0, A	    ;set start bit (auto-cleared)
     movlw   0b01010010
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
@@ -58,19 +57,30 @@ read_data_start:
     return
     
 read_byte:
+    bsf	    SSP2CON2, 3, A	    ;enable RCEN
+    call    buf_full
     movf    SSP2BUF, W, A	    ;send byte to WReg
     bcf	    SSP2CON2, 5, A	    ;clear master ack bit (to ack)
     bsf	    SSP2CON2, 4, A	    ;send ack to slave
+    bcf	    SSP2CON2, 3, A	    ;Disable RCEN
     return
     
 read_last_byte:
+    bsf	    SSP2CON2, 3, A	    ;enable RCEN
+    call    buf_full
     movf    SSP2BUF, W, A	    ;send byte to WReg
     bsf	    SSP2CON2, 5, A	    ;set master ack bit (to nack)
     bsf	    SSP2CON2, 4, A	    ;send ack to slave
+    bcf	    SSP2CON2, 3, A	    ;Disable RCEN
     return
     
 stop_read:
     bsf	    SSP2CON2, 2, A	    ;set stop bit
+    return
+    
+buf_full:
+    btfss   SSP2STAT, 0, A	    ;check if buffer is full
+    bra	    buf_full
     return
 
     
