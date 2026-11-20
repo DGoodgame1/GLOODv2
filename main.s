@@ -17,13 +17,15 @@ main:
 start:	    
 	clrf	TRISH, A	    ; Set H and J as outputs to check sensors
 	clrf	TRISJ, A
+	clrf	PORTH, A
+	clrf	PORTJ, A
 	call	I2C_init
 	call	init_sensor
 	movlw	210		    ; Delay 420ms to allow int time
 	call	delay_ms
 	movlw	210
 	call	delay_ms
-	goto	read_sensor
+	bra	read
 	
 read:
 	call	read_sensor

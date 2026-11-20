@@ -42,6 +42,7 @@ check_ack:
 send_byte:
     movwf   SSP2BUF, A
     call    check_ack
+    return
     
 stop_write:
     bsf	    SSP2CON2, 2, A
@@ -81,6 +82,7 @@ init_sensor:	;Initialise sensor
     call    send_byte
     movlw   0b00010010		    ;set high gain, ignore manual timing, integ time of 402ms 
     call    send_byte
+    call    stop_write
     
     return
     
@@ -97,6 +99,7 @@ read_sensor:
     call    send_byte
     call    read_data_start	    ;prep to read
     call    read_last_byte	    ;get high byte to WReg
+    call    stop_read
     movwf   sen_lf_h, A		    ;send to A
     
     return
