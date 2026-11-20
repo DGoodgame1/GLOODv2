@@ -114,11 +114,13 @@ buf_full:
     
 init_sensor:	;Initialise sensor
     call    write_data_start
-    movlw   0b10010000		    ;no clear interrupts, using block not word protocol and config talk to control reg
+    movlw   0b10000000		    ;no clear interrupts, using block not word protocol and config talk to control reg
     call    send_byte
     movlw   0b00000011		    ;power up sensor
     call    send_byte
-    movlw   0b10010001		    ;talk to timing reg
+    call    stop_write
+    call    write_data_start
+    movlw   0b10000001		    ;talk to timing reg
     call    send_byte
     movlw   0b00010010		    ;set high gain, ignore manual timing, integ time of 402ms 
     call    send_byte
@@ -128,7 +130,7 @@ init_sensor:	;Initialise sensor
     
 read_sensor:
     call    write_data_start
-    movlw   0b10011100		    ;talk to channel 0 low byte reg
+    movlw   0b10001100		    ;talk to channel 0 low byte reg
     call    send_byte
     call    stop_write
     call    read_data_start	    ;prep to read
@@ -137,7 +139,7 @@ read_sensor:
     movff   temp_var, sen_lf_l		    ;send to A
 
     call    write_data_start
-    movlw   0b10011101		    ;talk to channel 0 high byte reg
+    movlw   0b10001101		    ;talk to channel 0 high byte reg
     call    send_byte
     call    stop_write
     call    read_data_start	    ;prep to read
