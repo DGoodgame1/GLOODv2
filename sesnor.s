@@ -16,6 +16,7 @@ sen_up_h: ds 1
 sen_up_l: ds 1	;data bytes for up sensor
 sen_dn_h: ds 1
 sen_dn_l: ds 1	;data bytes for down sensor
+temp_var: ds 1
     
 
 psect sesnor, class = CODE
@@ -70,7 +71,7 @@ stop_write:
     return
     
 read_data_start:
-    bsf	    SSP2CON2, 1, A	    ;sets repeated start bit (auto-cleared)
+    bsf	    SSP2CON2, 0, A	    ;sets repeated start bit (auto-cleared)
     call    check_transmit
     movlw   0b01010011
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
@@ -93,7 +94,7 @@ read_last_byte:
     call    check_transmit
     bsf	    SSP2CON2, 3, A	    ;enable RCEN
     call    buf_full
-    movf    SSP2BUF, W, A	    ;send byte to WReg
+    movff   SSP2BUF, temp_var	    ;send byte to WReg
     bsf	    SSP2CON2, 5, A	    ;set master ack bit (to nack)
     bsf	    SSP2CON2, 4, A	    ;send ack to slave
     bcf	    SSP2CON2, 3, A	    ;Disable RCEN
@@ -129,17 +130,20 @@ read_sensor:
     call    write_data_start
     movlw   0b10011100		    ;talk to channel 0 low byte reg
     call    send_byte
+    call    stop_write
     call    read_data_start	    ;prep to read
-    call    read_byte		    ;get low byte to WReg
-    movwf   sen_lf_l, A		    ;send to A
+    call    read_last_byte	    ;get low byte to WReg
+    call    stop_read
+    movff   temp_var, sen_lf_l		    ;send to A
 
-    call    write_again
+    call    write_data_start
     movlw   0b10011101		    ;talk to channel 0 high byte reg
     call    send_byte
+    call    stop_write
     call    read_data_start	    ;prep to read
     call    read_last_byte	    ;get high byte to WReg
     call    stop_read
-    movwf   sen_lf_h, A		    ;send to A
+    movff   temp_var, sen_lf_h		    ;send to A
     
     return
     
