@@ -27,9 +27,9 @@ check_transmit:			    ;designed with help from Google Gemini
     return
 
 check_idle:
-    movlw   0x00
-    cpfseq  SSP2CON2, A
-    bra check_idle
+    movf    SSP2CON2, W, A
+    andlw   0x1F
+    bnz	    check_idle
     return
     
  
@@ -41,6 +41,7 @@ write_data_start:
     movlw   0b01010010
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
     call    check_transmit
+    call    check_ack
     return
     
 write_again:
@@ -49,6 +50,7 @@ write_again:
     movlw   0b01010010
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
     call    check_transmit
+    call    check_ack
     return    
     
 check_ack:
@@ -59,6 +61,7 @@ check_ack:
 send_byte:
     movwf   SSP2BUF, A
     call    check_transmit
+    call    check_ack
     return
     
 stop_write:
@@ -72,6 +75,7 @@ read_data_start:
     movlw   0b01010011
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
     call    check_transmit
+    call    check_ack
     return
     
 read_byte:
