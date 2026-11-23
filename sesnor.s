@@ -23,14 +23,14 @@ psect sesnor, class = CODE
  
 check_transmit:			    ;designed with help from Google Gemini
     btfsc   SSP2STAT, 2, A	    ;checks if trasnmit is in progress
-    bra	    check_transmit		    ;skips only when transmit finished
+    bra	    check_transmit	    ;skips only when transmit finished
     call    check_idle
     return
 
 check_idle:
-    movf    SSP2CON2, W, A
-    andlw   0x1F
-    bnz	    check_idle
+    movf    SSP2CON2, W, A	    ;gets SSP2CON2
+    andlw   0x1F		    ;selects only the bits that indicate bus activity (SEN, RSEN, PEN, RCEN, ACKEN)
+    bnz	    check_idle		    ;repeats until all bits are zero
     return
     
  
@@ -59,19 +59,19 @@ check_ack:
     bra	    check_ack
     return
 
-send_byte:
+send_byte:			    ;moves WREG into buffer and sends it
     movwf   SSP2BUF, A
     call    check_transmit
     call    check_ack
     return
     
-stop_write:
+stop_write:			    ;sets stop bit
     bsf	    SSP2CON2, 2, A
     call    check_transmit
     return
     
 read_data_start:
-    bsf	    SSP2CON2, 0, A	    ;sets repeated start bit (auto-cleared)
+    bsf	    SSP2CON2, 0, A	    ;sets start bit (auto-cleared)
     call    check_transmit
     movlw   0b01010011
     movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
@@ -81,7 +81,7 @@ read_data_start:
     
 read_byte:
     call    check_transmit
-    bsf	    SSP2CON2, 3, A	    ;enable RCEN
+    bsf	    SSP2CON2, 3, A	    ;enable RCEN to clock in data
     call    buf_full
     movf    SSP2BUF, W, A	    ;send byte to WReg
     bcf	    SSP2CON2, 5, A	    ;clear master ack bit (to ack)
@@ -93,8 +93,8 @@ read_byte:
 read_last_byte:
     call    check_transmit
     bsf	    SSP2CON2, 3, A	    ;enable RCEN
-    call    buf_full
-    movff   SSP2BUF, temp_var	    ;send byte to WReg
+    call    buf_full		    ;wait until buffer is full
+    movff   SSP2BUF, temp_var	    ;send byte to a temporary register (WREG gets altered so cannot be used)
     bsf	    SSP2CON2, 5, A	    ;set master ack bit (to nack)
     bsf	    SSP2CON2, 4, A	    ;send ack to slave
     bcf	    SSP2CON2, 3, A	    ;Disable RCEN
@@ -114,7 +114,7 @@ buf_full:
     
 init_sensor:	;Initialise sensor
     call    write_data_start
-    movlw   0b10000000		    ;no clear interrupts, using block not word protocol and config talk to control reg
+    movlw   0b10000000		    ;no clear interrupts, not using any multi_byte protocol and config talk to control reg
     call    send_byte
     movlw   0b00000011		    ;power up sensor
     call    send_byte
@@ -134,18 +134,18 @@ read_sensor:
     call    send_byte
     call    stop_write
     call    read_data_start	    ;prep to read
-    call    read_last_byte	    ;get low byte to WReg
+    call    read_last_byte	    ;get low byte to temp_var
     call    stop_read
-    movff   temp_var, sen_lf_l		    ;send to A
+    movff   temp_var, sen_lf_l	    ;send to A
 
     call    write_data_start
     movlw   0b10001101		    ;talk to channel 0 high byte reg
     call    send_byte
     call    stop_write
     call    read_data_start	    ;prep to read
-    call    read_last_byte	    ;get high byte to WReg
+    call    read_last_byte	    ;get high byte to temp_var
     call    stop_read
-    movff   temp_var, sen_lf_h		    ;send to A
+    movff   temp_var, sen_lf_h	    ;send to A
     
     return
     
