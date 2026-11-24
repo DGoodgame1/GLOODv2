@@ -4,10 +4,10 @@
 ;global	read_data_start, read_byte, read_last_byte, stop_read
 global	init_sensor, read_sensor
 global	sen_lf_l, sen_lf_h
+extrn	add_sel, mux_add, sen_add_r, sen_add_w
 	
 psect udata_acs
  
-sen_add: ds 1	;sensor address
 sen_lf_h: ds 1
 sen_lf_l: ds 1	;data bytes for left sensor
 sen_rg_h: ds 1
@@ -39,20 +39,10 @@ write_data_start:
     bcf	    PIR2, 4, A
     bsf	    SSP2CON2, 0, A	    ;set start bit (auto-cleared)
     call    check_transmit
-    movlw   0b01010010
-    movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
+    movff   add_sel, SSP2BUF	    ;send slave address (first 7 bits) and W bit
     call    check_transmit
     call    check_ack
     return
-    
-write_again:
-    bsf	    SSP2CON2, 1, A	    ;set repeated start bit (auto-cleared)
-    call    check_transmit
-    movlw   0b01010010
-    movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
-    call    check_transmit
-    call    check_ack
-    return    
     
 check_ack:
     btfsc   SSP2CON2, 6, A	    ;bit 6 of SSP2CON2 is 0 if slave has received
@@ -73,21 +63,9 @@ stop_write:			    ;sets stop bit
 read_data_start:
     bsf	    SSP2CON2, 0, A	    ;sets start bit (auto-cleared)
     call    check_transmit
-    movlw   0b01010011
-    movwf   SSP2BUF, A		    ;send slave address (first 7 bits) and W bit
+    movff   add_sel, SSP2BUF	    ;send slave address (first 7 bits) and R bit
     call    check_transmit
     call    check_ack
-    return
-    
-read_byte:
-    call    check_transmit
-    bsf	    SSP2CON2, 3, A	    ;enable RCEN to clock in data
-    call    buf_full
-    movf    SSP2BUF, W, A	    ;send byte to WReg
-    bcf	    SSP2CON2, 5, A	    ;clear master ack bit (to ack)
-    bsf	    SSP2CON2, 4, A	    ;send ack to slave
-    bcf	    SSP2CON2, 3, A	    ;Disable RCEN
-    call    check_transmit
     return
     
 read_last_byte:
@@ -113,6 +91,7 @@ buf_full:
 
     
 init_sensor:	;Initialise sensor
+    movff   sen_add_w, add_sel
     call    write_data_start
     movlw   0b10000000		    ;no clear interrupts, not using any multi_byte protocol and config talk to control reg
     call    send_byte
@@ -129,19 +108,23 @@ init_sensor:	;Initialise sensor
     return
     
 read_sensor:
+    movff   sen_add_w, add_sel
     call    write_data_start
     movlw   0b10001100		    ;talk to channel 0 low byte reg
     call    send_byte
     call    stop_write
+    movff   sen_add_r, add_sel
     call    read_data_start	    ;prep to read
     call    read_last_byte	    ;get low byte to temp_var
     call    stop_read
     movff   temp_var, sen_lf_l	    ;send to A
 
+    movff   sen_add_w, add_sel
     call    write_data_start
     movlw   0b10001101		    ;talk to channel 0 high byte reg
     call    send_byte
     call    stop_write
+    movff   sen_add_r, add_sel
     call    read_data_start	    ;prep to read
     call    read_last_byte	    ;get high byte to temp_var
     call    stop_read

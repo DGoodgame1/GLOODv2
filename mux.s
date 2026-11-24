@@ -1,16 +1,27 @@
 	#include <xc.inc>
 	
 global	I2C_init
+global	mux_add, sen_add_r, sen_add_w, add_sel
 	
 psect udata_acs
 
 mux_add: ds 1
+sen_add_r:  ds 1	;sensor address + read
+sen_add_w:  ds 1	;sensor address + write
+add_sel:    ds 1	;dummy variable to hold address
 
 
 
 psect mux, class = CODE
 
 I2C_init:
+    
+    movlw   0b01010010
+    movwf   sen_add_w, A
+    movlw   0b01010011
+    movwf   sen_add_r, A
+    movlw   0b11100000
+    movwf   mux_add, A
     bsf TRISD, 5, A
     bsf TRISD, 6, A	    ;Set SDA2 and SCL2 to input (no manual toggling)
 
