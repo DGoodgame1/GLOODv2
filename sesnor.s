@@ -2,7 +2,8 @@
 	
 ;global	write_data_start, check_ack, send_byte, stop_write
 ;global	read_data_start, read_byte, read_last_byte, stop_read
-global	init_sensor, read_sensor
+global	init_sensor, read_sensor, write_data_start, send_byte, stop_write
+global	read_data_start, read_last_byte, stop_read
 global	sen_lf_l, sen_lf_h
 extrn	add_sel, mux_add, sen_add_r, sen_add_w
 	

@@ -1,14 +1,16 @@
 	#include <xc.inc>
 	
-global	I2C_init
-global	mux_add, sen_add_r, sen_add_w, add_sel
-	
+global	I2C_init, mux_select
+global	mux_add, sen_add_r, sen_add_w, add_sel, sen_sel
+extrn	write_data_start, send_byte, stop_write, read_data_start
+extrn	stop_write, read_last_byte
 psect udata_acs
 
-mux_add: ds 1
+mux_add:    ds 1
 sen_add_r:  ds 1	;sensor address + read
 sen_add_w:  ds 1	;sensor address + write
 add_sel:    ds 1	;dummy variable to hold address
+sen_sel:    ds 1	;sensor select variable
 
 
 
@@ -37,6 +39,12 @@ I2C_init:
     return
 	
     
+mux_select:
+    movff   mux_add, add_sel
+    call    write_data_start
+    movf    sen_sel, W, A
+    call    send_byte
+    call    stop_write
     
 
 
