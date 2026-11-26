@@ -45,6 +45,6 @@ mux_select:
     movf    sen_sel, W, A
     call    send_byte
     call    stop_write
-    
+    return
 
 

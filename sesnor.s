@@ -3,9 +3,9 @@
 ;global	write_data_start, check_ack, send_byte, stop_write
 ;global	read_data_start, read_byte, read_last_byte, stop_read
 global	init_sensor, read_sensor, write_data_start, send_byte, stop_write
-global	read_data_start, read_last_byte, stop_read
+global	read_data_start, read_last_byte, stop_read, multi_init, sensei
 global	sen_lf_l, sen_lf_h
-extrn	add_sel, mux_add, sen_add_r, sen_add_w
+extrn	add_sel, mux_add, sen_add_r, sen_add_w, sen_sel, mux_select
 	
 psect udata_acs
  
@@ -118,7 +118,7 @@ read_sensor:
     call    read_data_start	    ;prep to read
     call    read_last_byte	    ;get low byte to temp_var
     call    stop_read
-    movff   temp_var, sen_lf_l	    ;send to A
+    movff   temp_var, POSTINC0	    ;send to FSR0 and postinc
 
     movff   sen_add_w, add_sel
     call    write_data_start
@@ -129,7 +129,47 @@ read_sensor:
     call    read_data_start	    ;prep to read
     call    read_last_byte	    ;get high byte to temp_var
     call    stop_read
-    movff   temp_var, sen_lf_h	    ;send to A
+    movff   temp_var, POSTINC0	    ;send to FSR0 and postinc
     
     return
+
+multi_init:
+    movlw   0x01		    
+    movwf   sen_sel, A		    ;set sensor select to channel 0
+    call    mux_select		    ;update mux
+    call    init_sensor		    ;init the left sensor
+    movlw   0x04		    ;set sensor select to channel 2
+    movwf   sen_sel, A	
+    call    mux_select		    ;update mux
+    call    init_sensor		    ;init right sensor
+    movlw   0x10
+    movwf   sen_sel, A		    ;sensor select channel 4
+    call    mux_select
+    call    init_sensor		    ;init up sensor
+    movlw   0x40	
+    movwf   sen_sel, A		    ;sensor select channel 6
+    call    mux_select	
+    call    init_sensor		    ;init down sensor
+    return
+    
+sensei:
+    lfsr    0, 0x700		    ;set FSR0 to 0x700
+    movlw   0x01		    
+    movwf   sen_sel, A		    ;set sensor select to channel 0
+    call    mux_select		    ;update mux
+    call    read_sensor		    ;read the left sensor
+    movlw   0x04		    ;set sensor select to channel 2
+    movwf   sen_sel, A	
+    call    mux_select		    ;update mux
+    call    read_sensor		    ;read right sensor
+    movlw   0x10
+    movwf   sen_sel, A		    ;sensor select channel 4
+    call    mux_select
+    call    read_sensor		    ;read up sensor
+    movlw   0x40	
+    movwf   sen_sel, A		    ;sensor select channel 6
+    call    mux_select	
+    call    read_sensor		    ;read down sensor
+    return
+    
     

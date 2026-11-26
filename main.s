@@ -3,7 +3,7 @@
 	
 extrn	servo_azi_h, servo_azi_l, servo_alt_h, servo_alt_l
 extrn	SPI_servo_click_init, Send_servo_instruction
-extrn	init_sensor, read_sensor, sen_lf_l, sen_lf_h
+extrn	init_sensor, read_sensor, sen_lf_l, sen_lf_h, multi_init, sensei
 extrn	delay_ms
 extrn	I2C_init, mux_select, sen_sel
 psect	code, abs
@@ -20,10 +20,7 @@ start:
 	clrf	PORTH, A
 	clrf	PORTJ, A
 	call	I2C_init
-	movlw	0x04
-	movwf	sen_sel
-	call	mux_select
-	call	init_sensor
+	call	multi_init
 	movlw	210		    ; Delay 420ms to allow int time
 	call	delay_ms
 	movlw	210
@@ -31,9 +28,7 @@ start:
 	bra	read
 	
 read:
-	call	read_sensor
-	movff	sen_lf_l, PORTJ, A
-	movff	sen_lf_h, PORTH, A
+	call	sensei
 	movlw	255		    ; Wait about a second for us to read it
 	call	delay_ms
 	movlw	255
