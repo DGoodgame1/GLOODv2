@@ -31,21 +31,18 @@ step_calc_azi:
     ;code to times by step_sizer/8
     mulwf   step_sizer, A   ;times sensor difference by step sizer
     ;then shift the 16-bit result 3 bits to the right to div by 8
-    rrcf    PRODL, f, A
-    rrcf    PRODL, f, A
-    rrcf    PRODL, f, A	;shift low byte of multiplication 3 to right
-    movff   PRODH, h_copy   ;make a copy of PRODH to get shifted high byte later
-    rlcf    PRODH, f, A
-    rlcf    PRODH, f, A
-    rlcf    PRODH, f, A
-    rlcf    PRODH, f, A
-    rlcf    PRODH, W, A ;shift high byte of multiplication 5 to left
-    iorwf   PRODL, W, A
-    movwf   azi_l_step, A
-    rrcf    h_copy, f, A
-    rrcf    h_copy, f, A
-    rrcf    h_copy, W, A
-    movwf   azi_h_step, A
+    ;The section of code which shifts the bits was corrected by Google Gemini
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    movff   PRODL, azi_l_step
+    movff   PRODH, azi_h_step
     
     movlb   0x00 ; reset bank select
     return  ; go back to wherever get_azi_step was called
@@ -75,21 +72,18 @@ step_calc_alt:
     ;code to times by step_sizer/8
     mulwf   step_sizer, A   ;times sensor difference by step sizer
     ;then shift the 16-bit result 3 bits to the right to div by 8
-    rrcf    PRODL, f, A
-    rrcf    PRODL, f, A
-    rrcf    PRODL, f, A	;shift low byte of multiplication 3 to right
-    movff   PRODH, h_copy   ;make a copy of PRODH to get shifted high byte later
-    rlcf    PRODH, f, A
-    rlcf    PRODH, f, A
-    rlcf    PRODH, f, A
-    rlcf    PRODH, f, A
-    rlcf    PRODH, W, A ;shift high byte of multiplication 5 to left
-    iorwf   PRODL, W, A
-    movwf   alt_l_step, A
-    rrcf    h_copy, f, A
-    rrcf    h_copy, f, A
-    rrcf    h_copy, W, A
-    movwf   alt_h_step, A
+    ;The section of code which shifts the bits was corrected by Google Gemini
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    movff   PRODL, alt_l_step
+    movff   PRODH, alt_h_step
     
     movlb   0x00 ; reset bank select
     return  ; go back to wherever get_alt_step was called
@@ -235,11 +229,11 @@ alt_check_low_b:
     bra	    get_alt_mark2
     
 get_alt_mark2:
-    movlw   0x88
-    subwf   servo_alt_l, f, A
-    movlw   0x01
-    subwfb  servo_alt_h, f, A    ;subtract the range from the coord
-    bra	    alt_check_upper
+    movlw   0x0F
+    movwf   servo_alt_h, A
+    movlw   0x91
+    movwf   servo_alt_l, A
+    return
     
 alt_sort_me_out2:
     movlw   0x0E
@@ -254,8 +248,8 @@ alt_check_low_b2:
     bra	    get_alt_mark3
     
 get_alt_mark3:
-    movlw   0x88
-    addwf   servo_alt_l, f, A
-    movlw   0x01
-    addwfc  servo_alt_h, f, A    ;add the range from the coord
-    bra	    alt_check_lower
+    movlw   0x0E
+    movwf   servo_alt_h, A
+    movlw   0x09
+    movwf   servo_alt_l, A
+    return
