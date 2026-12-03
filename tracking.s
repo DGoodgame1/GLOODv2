@@ -145,16 +145,16 @@ sort_me_out:
     bra	    check_low_b
     
 check_low_b:
-    movlw   0xAB
+    movlw   0xB8
     cpfsgt  servo_azi_l, A
     return  ; go back to where get_azi_coord was called, it's fine
     bra	    get_azi_mark2
     
 get_azi_mark2:
-    movlw   0xBC
-    subwf   servo_azi_l, f, A
-    movlw   0x01
-    subwfb  servo_azi_h, f, A    ;subtract the range from the coord
+    movlw   0x0F
+    movwf   servo_azi_h, A
+    movlw   0xB8
+    movwf   servo_azi_l, A    ;set to maximum
     bra	    check_upper
     
 sort_me_out2:
@@ -164,17 +164,17 @@ sort_me_out2:
     bra	    check_low_b2
     
 check_low_b2:
-    movlw   0xEE
+    movlw   0xE3
     cpfslt  servo_azi_l, A
     return  ; go back to where get_azi_coord was called, it's fine
     bra	    get_azi_mark3
     
 get_azi_mark3:
-    movlw   0xBC
-    addwf   servo_azi_l, f, A
-    movlw   0x01
-    addwfc  servo_azi_h, f, A    ;add the range from the coord
-    bra	    check_lower
+    movlw   0x0D
+    movwf   servo_azi_h, A
+    movlw   0xE3
+    movwf   servo_azi_l, A    ;set to minimum
+    return
     
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -223,7 +223,7 @@ alt_sort_me_out:
     bra	    alt_check_low_b
     
 alt_check_low_b:
-    movlw   0x91
+    movlw   0x89
     cpfsgt  servo_alt_l, A
     return  ; go back to where get_alt_coord was called, it's fine
     bra	    get_alt_mark2
@@ -231,7 +231,7 @@ alt_check_low_b:
 get_alt_mark2:
     movlw   0x0F
     movwf   servo_alt_h, A
-    movlw   0x91
+    movlw   0x89
     movwf   servo_alt_l, A
     return
     
@@ -242,7 +242,7 @@ alt_sort_me_out2:
     bra	    alt_check_low_b2
     
 alt_check_low_b2:
-    movlw   0x09
+    movlw   0x01
     cpfslt  servo_alt_l, A
     return  ; go back to where get_alt_coord was called, it's fine
     bra	    get_alt_mark3
@@ -250,6 +250,6 @@ alt_check_low_b2:
 get_alt_mark3:
     movlw   0x0E
     movwf   servo_alt_h, A
-    movlw   0x09
+    movlw   0x01
     movwf   servo_alt_l, A
     return

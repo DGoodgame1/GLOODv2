@@ -16,10 +16,6 @@ main:
 	org	0x100		    ; Main code starts here at address 0x100
 
 start:	    
-	clrf	TRISH, A	    ; Set H and J as outputs to check sensors
-	clrf	TRISJ, A
-	clrf	PORTH, A
-	clrf	PORTJ, A
 	movlw	3
 	movwf	step_sizer
 	call	I2C_init
@@ -46,9 +42,13 @@ motor_init:
 	call	SPI_servo_click_init
 	movlw	0x0E
 	movwf	servo_azi_h, A
-	movwf	servo_alt_h, A
+	;movwf	servo_alt_h, A
 	movlw	0xCD
 	movwf	servo_azi_l, A
+	;movwf	servo_alt_l, A
+	movlw	0x0E
+	movwf	servo_alt_h, A
+	movlw	0xC5
 	movwf	servo_alt_l, A
 	call	Send_servo_instruction
 	return
