@@ -1,0 +1,254 @@
+	#include <xc.inc>
+	
+global azi_h_step, azi_l_step, alt_h_step, alt_l_step, step_sizer
+global get_azi_coord, get_alt_coord
+	
+extrn servo_azi_h, servo_azi_l, servo_alt_h, servo_alt_l
+
+psect udata_acs
+    azi_h_step: ds 1
+    azi_l_step: ds 1
+    alt_h_step: ds 1
+    alt_l_step: ds 1
+    azi_neg_reg: ds 1
+    alt_neg_reg: ds 1
+    
+    step_sizer: ds 1	;however many 8ths you want 
+    
+psect tracking, class=CODE
+
+get_azi_step:	    ; calculates move steps for motor in latitude and longitude
+		    ; and puts it in RAM	    
+    movlb   0x07	;select bank 7 where sensor readings are
+    
+    movf    0x01, W, B	;move 'left' sensor high byte to W
+    cpfsgt  0x03, B	;skip if 'right' > 'left'
+    bra	    swapper_azi
+    bra	    regular_azi
+    
+step_calc_azi:
+    ;code to times by step_sizer/8
+    mulwf   step_sizer, A   ;times sensor difference by step sizer
+    ;then shift the 16-bit result 3 bits to the right to div by 8
+    ;The section of code which shifts the bits was corrected by Google Gemini
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    movff   PRODL, azi_l_step
+    movff   PRODH, azi_h_step
+    
+    movlb   0x00 ; reset bank select
+    return  ; go back to wherever get_azi_step was called
+    
+swapper_azi:
+    setf    azi_neg_reg, A  ;set neg_reg to 0xFF to indicate neg step
+    movf    0x03, W, B
+    subwf   0x01, W, B
+    bra	    step_calc_azi
+    
+regular_azi:
+    clrf    azi_neg_reg, A  ;make sure neg_reg is 0x00 to indicate pos step
+    subwf   0x03, W, B
+    bra	    step_calc_azi
+
+    
+get_alt_step:	    ; calculates move steps for motor in latitude and longitude
+		    ; and puts it in RAM	    
+    movlb   0x07	;select bank 7 where sensor readings are
+    
+    movf    0x05, W, B	;move 'up' sensor high byte to W
+    cpfsgt  0x07, B	;skip if 'down' > 'up'
+    bra	    swapper_alt
+    bra	    regular_alt
+    
+step_calc_alt:
+    ;code to times by step_sizer/8
+    mulwf   step_sizer, A   ;times sensor difference by step sizer
+    ;then shift the 16-bit result 3 bits to the right to div by 8
+    ;The section of code which shifts the bits was corrected by Google Gemini
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    bcf	    STATUS, 0, A    ;clear carry bit
+    rrcf    PRODH, f, A
+    rrcf    PRODL, f, A	    ;shift rightmost bit from h to l
+    movff   PRODL, alt_l_step
+    movff   PRODH, alt_h_step
+    
+    movlb   0x00 ; reset bank select
+    return  ; go back to wherever get_alt_step was called
+    
+swapper_alt:
+    setf    alt_neg_reg, A  ;set neg_reg to 0xFF to indicate neg step
+    movf    0x07, W, B
+    subwf   0x05, W, B
+    bra	    step_calc_alt
+    
+regular_alt:
+    clrf    alt_neg_reg, A  ;make sure neg_reg is 0x00 to indicate pos step
+    subwf   0x07, W, B
+    bra	    step_calc_alt
+    
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;AZI COORD GETTER
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+get_azi_coord:
+    call    get_azi_step
+    ; check pos/neg step
+    movlw   0x00
+    cpfsgt  azi_neg_reg, A
+    bra	    add_step
+    bra	    sub_step
+    
+add_step:
+    ; add step to current position
+    movf    azi_l_step, W, A
+    addwf   servo_azi_l, f, A
+    movf    azi_h_step, W, A
+    addwfc  servo_azi_h, f, A ; with carry
+    
+check_upper:
+    ; check high byte hasn't exceeded upper limit on motor range
+    movlw   0x0E
+    cpfsgt  servo_azi_h, A
+    return
+    bra	    sort_me_out
+    
+sub_step:
+    ; add step to current position
+    movf    azi_l_step, W, A
+    subwf   servo_azi_l, f, A
+    movf    azi_h_step, W, A
+    subwfb  servo_azi_h, f, A ; with borrow
+
+check_lower:
+    ; check high byte hasn't exceeded lower limit on motor range
+    movlw   0x0E
+    cpfslt  servo_azi_h, A
+    return
+    bra	    sort_me_out2
+    
+sort_me_out:
+    movlw   0x0F
+    cpfseq  servo_azi_h, A
+    bra     get_azi_mark2
+    bra	    check_low_b
+    
+check_low_b:
+    movlw   0xB8
+    cpfsgt  servo_azi_l, A
+    return  ; go back to where get_azi_coord was called, it's fine
+    bra	    get_azi_mark2
+    
+get_azi_mark2:
+    movlw   0x0F
+    movwf   servo_azi_h, A
+    movlw   0xB8
+    movwf   servo_azi_l, A    ;set to maximum
+    bra	    check_upper
+    
+sort_me_out2:
+    movlw   0x0D
+    cpfseq  servo_azi_h, A
+    bra     get_azi_mark3
+    bra	    check_low_b2
+    
+check_low_b2:
+    movlw   0xE3
+    cpfslt  servo_azi_l, A
+    return  ; go back to where get_azi_coord was called, it's fine
+    bra	    get_azi_mark3
+    
+get_azi_mark3:
+    movlw   0x0D
+    movwf   servo_azi_h, A
+    movlw   0xE3
+    movwf   servo_azi_l, A    ;set to minimum
+    return
+    
+    
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;ALT COORD GETTER
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+get_alt_coord:
+    call    get_alt_step
+    ; check pos/neg step
+    movlw   0x00
+    cpfsgt  alt_neg_reg, A
+    bra	    alt_add_step
+    bra	    alt_sub_step
+    
+alt_add_step:
+    ; add step to current position
+    movf    alt_l_step, W, A
+    addwf   servo_alt_l, f, A
+    movf    alt_h_step, W, A
+    addwfc  servo_alt_h, f, A ; with carry
+    
+alt_check_upper:
+    ; check high byte hasn't exceeded upper limit on motor range
+    movlw   0x0E
+    cpfsgt  servo_alt_h, A
+    return
+    bra	    alt_sort_me_out
+    
+alt_sub_step:
+    ; add step to current position
+    movf    alt_l_step, W, A
+    subwf   servo_alt_l, f, A
+    movf    alt_h_step, W, A
+    subwfb  servo_alt_h, f, A ; with borrow
+
+alt_check_lower:
+    ; check high byte hasn't exceeded lower limit on motor range
+    movlw   0x0F
+    cpfslt  servo_alt_h, A
+    return
+    bra	    alt_sort_me_out2
+    
+alt_sort_me_out:
+    movlw   0x0F
+    cpfseq  servo_alt_h, A
+    bra     get_alt_mark2
+    bra	    alt_check_low_b
+    
+alt_check_low_b:
+    movlw   0x89
+    cpfsgt  servo_alt_l, A
+    return  ; go back to where get_alt_coord was called, it's fine
+    bra	    get_alt_mark2
+    
+get_alt_mark2:
+    movlw   0x0F
+    movwf   servo_alt_h, A
+    movlw   0x89
+    movwf   servo_alt_l, A
+    return
+    
+alt_sort_me_out2:
+    movlw   0x0E
+    cpfseq  servo_alt_h, A
+    bra     get_alt_mark3
+    bra	    alt_check_low_b2
+    
+alt_check_low_b2:
+    movlw   0x01
+    cpfslt  servo_alt_l, A
+    return  ; go back to where get_alt_coord was called, it's fine
+    bra	    get_alt_mark3
+    
+get_alt_mark3:
+    movlw   0x0E
+    movwf   servo_alt_h, A
+    movlw   0x01
+    movwf   servo_alt_l, A
+    return
