@@ -4,26 +4,17 @@
 ;global	read_data_start, read_byte, read_last_byte, stop_read
 global	init_sensor, read_sensor, write_data_start, send_byte, stop_write
 global	read_data_start, read_last_byte, stop_read, multi_init, sensei
-global	sen_lf_l, sen_lf_h
 extrn	add_sel, mux_add, sen_add_r, sen_add_w, sen_sel, mux_select
 	
 psect udata_acs
  
-sen_lf_h: ds 1
-sen_lf_l: ds 1	;data bytes for left sensor
-sen_rg_h: ds 1
-sen_rg_l: ds 1	;data bytes for right sensor
-sen_up_h: ds 1
-sen_up_l: ds 1	;data bytes for up sensor
-sen_dn_h: ds 1
-sen_dn_l: ds 1	;data bytes for down sensor
 temp_var: ds 1
     
 
 psect sesnor, class = CODE
  
-check_transmit:			    ;designed with help from Google Gemini
-    btfsc   SSP2STAT, 2, A	    ;checks if trasnmit is in progress
+check_transmit:			    ;designed with help from Google Gemini, Gemini found an issue that we were not checking these status flags and it was causing timing problems
+    btfsc   SSP2STAT, 2, A	    ;checks if transmit is in progress
     bra	    check_transmit	    ;skips only when transmit finished
     call    check_idle
     return

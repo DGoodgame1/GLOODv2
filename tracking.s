@@ -14,7 +14,6 @@ psect udata_acs
     alt_neg_reg: ds 1
     
     step_sizer: ds 1	;however many 8ths you want 
-    h_copy: ds 1
     
 psect tracking, class=CODE
 

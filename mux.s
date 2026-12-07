@@ -39,7 +39,7 @@ I2C_init:
     return
 	
     
-mux_select:
+mux_select: ;selects the channel currently stored in sen_sel
     movff   mux_add, add_sel
     call    write_data_start
     movf    sen_sel, W, A

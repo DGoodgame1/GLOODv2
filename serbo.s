@@ -8,16 +8,16 @@ extrn delay_x4us
 
 psect udata_acs
  
-    servo_azi_h: ds 1
+    servo_azi_h: ds 1	;reserved data space for servo inputs
     servo_azi_l: ds 1
     servo_alt_h: ds 1
     servo_alt_l: ds 1
     
-    servo_ins_1: ds 1
+    servo_ins_1: ds 1	;reserved data space for servo instructions
     servo_ins_2: ds 1
     servo_ins_3: ds 1
     
-    zeros_counter: ds 1
+    zeros_counter: ds 1	;a counter variable, originally for sending zeros
     
 psect serbo, class = CODE
  
@@ -53,6 +53,7 @@ SPI_servo_click_init:
     return
     
 Servo_control: ;This section was made with the help of Google Gemini
+		;Gemini was used to find the correct sequence of bytes for the 193 bit shift register for correct setup
     movlw   0x01 ;selects control latch instead of GS data
     call    SPI_servo_transmit
     movlw   0x08
